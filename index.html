@@ -15,7 +15,7 @@
 :root {
   --bg: #f3f5f8; --card: #fff; --text: #142033; --muted: #66748a; --line: #dfe4ec;
   --accent: #1f5ca8; --accent-2: #e8f0fb; --ok: #1d8a4e; --warn: #b26a00; --bad: #c0392b; --hi: #ffd246;
-  --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+  --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom); --safe-l: env(safe-area-inset-left); --safe-r: env(safe-area-inset-right);
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #0f1724; --card: #18243a; --text: #e9eef6; --muted: #93a1b8; --line: #283753; --accent: #5b9bf0; --accent-2: #1d3150; }
@@ -27,9 +27,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 .view { position: fixed; inset: 0; display: none; flex-direction: column; background: var(--bg); }
 .view.on { display: flex; }
-header.bar { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-t) + 10px) 14px 10px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 52px; }
+header.bar { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 14px) 10px calc(var(--safe-l) + 14px); background: var(--card); border-bottom: 1px solid var(--line); min-height: 52px; }
 header.bar h1 { font-size: 19px; margin: 0; flex: 1; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(var(--safe-b) + 110px); }
+.scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px calc(var(--safe-r) + 14px) calc(var(--safe-b) + 110px) calc(var(--safe-l) + 14px); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 16px; border-radius: 12px; background: var(--accent-2); color: var(--accent); font-weight: 600; }
 .btn.primary { background: var(--accent); color: #fff; }
 .btn.danger { color: var(--bad); }
@@ -49,9 +49,9 @@ input[type=text], input[type=password], input[type=url], input[type=search], sel
 textarea { min-height: 120px; font-size: 13px; }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
-.bottombar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(var(--safe-b) + 12px); background: var(--card); border-top: 1px solid var(--line); display: flex; gap: 10px; }
+.bottombar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px calc(var(--safe-r) + 14px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 14px); background: var(--card); border-top: 1px solid var(--line); display: flex; gap: 10px; }
 .bottombar .btn { flex: 1; }
-.fab { position: absolute; right: 18px; bottom: calc(var(--safe-b) + 22px); display: flex; gap: 10px; }
+.fab { position: absolute; right: calc(var(--safe-r) + 18px); bottom: calc(var(--safe-b) + 22px); display: flex; gap: 10px; }
 .fab .btn { box-shadow: 0 6px 18px rgba(0,0,0,.25); padding: 15px 22px; border-radius: 30px; font-size: 17px; }
 #toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 100px); transform: translateX(-50%); background: rgba(20,32,51,.94); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 88vw; z-index: 99; display: none; text-align: center; }
 
@@ -62,6 +62,16 @@ textarea { min-height: 120px; font-size: 13px; }
 .badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 9px; background: var(--accent-2); color: var(--accent); margin-top: 3px; }
 .badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
 .badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.doc.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+#homeMain { flex: 1; display: flex; min-height: 0; position: relative; }
+#homeLeft { flex: 1; display: flex; flex-direction: column; position: relative; min-width: 0; }
+#homePreview { display: none; }
+@media (min-width: 700px) {
+  #homeLeft { flex: 0 0 50%; border-right: 1px solid var(--line); }
+  #homePreview { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-y: auto; padding: 16px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 24px) 16px; }
+  #homePreview .pv-page { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  #homePreview .pv-page img { display: block; width: 100%; border-radius: 8px; }
+}
 .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
 
 /* camera */
@@ -69,11 +79,17 @@ textarea { min-height: 120px; font-size: 13px; }
 #camWrap { position: relative; flex: 1; overflow: hidden; }
 #camVideo, #camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; }
 #camVideo { object-fit: contain; }
-#camTop { position: absolute; top: 0; left: 0; right: 0; padding: calc(var(--safe-t) + 8px) 12px 8px; display: flex; align-items: center; gap: 8px; background: linear-gradient(rgba(0,0,0,.6), transparent); z-index: 2; }
+#camTop { position: absolute; top: 0; left: 0; right: 0; padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 8px calc(var(--safe-l) + 12px); display: flex; align-items: center; gap: 8px; background: linear-gradient(rgba(0,0,0,.6), transparent); z-index: 2; }
 #camTop .btn { background: rgba(255,255,255,.16); color: #fff; }
 #camTop .btn.on { background: var(--hi); color: #000; }
 #camHint { position: absolute; left: 50%; top: calc(var(--safe-t) + 64px); transform: translateX(-50%); background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 10px; font-size: 14px; z-index: 2; white-space: nowrap; }
-#camBottom { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px calc(var(--safe-b) + 14px); background: #000; }
+#camBottom { display: flex; align-items: center; justify-content: space-between; padding: 14px calc(var(--safe-r) + 22px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 22px); background: #000; }
+@media (orientation: landscape) and (max-height: 560px) {
+  /* phone on its side: controls in a column on the right, clear of the camera cutout */
+  #v-camera { flex-direction: row; }
+  #camBottom { flex-direction: column-reverse; padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 16px) 14px; }
+  #camDone { width: auto; text-align: center; }
+}
 #shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.9); box-shadow: inset 0 0 0 3px #000; }
 #shutter:active { transform: scale(.94); }
 #camThumb { width: 56px; height: 72px; border-radius: 8px; border: 2px solid #fff; background: #222 center/cover no-repeat; position: relative; }
@@ -101,7 +117,7 @@ textarea { min-height: 120px; font-size: 13px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; }
 .chip { padding: 7px 13px; border-radius: 16px; background: var(--accent-2); color: var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .chip.on { background: var(--accent); color: #fff; }
-#editTools { padding: 10px 14px 0; background: var(--card); }
+#editTools { padding: 10px calc(var(--safe-r) + 14px) 0 calc(var(--safe-l) + 14px); background: var(--card); }
 
 /* finish */
 .progress { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
@@ -125,6 +141,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; paddi
     <span id="outboxBadge" class="badge warn" style="display:none"></span>
     <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙︎</button>
   </header>
+  <div id="homeMain"><div id="homeLeft">
   <div class="scroll">
     <div id="draftBanner" class="card" style="display:none">
       <div class="row"><div class="grow"><b>Unfinished scan</b><div class="muted small" id="draftInfo"></div></div>
@@ -137,6 +154,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; paddi
     <button class="btn" id="btnImport">🖼 Import</button>
     <button class="btn primary" id="btnScan">📷 Scan</button>
   </div>
+  </div><aside id="homePreview"></aside></div>
   <input type="file" id="fileInput" accept="image/*" multiple hidden>
 </section>
 
@@ -271,7 +289,7 @@ function canvasToBlob(c, type = "image/jpeg", q = 0.85) { return new Promise((r)
 const DEFAULTS = {
   apiKey: "", model: "claude-haiku-5-5", smartNames: true, pattern: "{date} {from} - {title}",
   serverUrl: "", serverToken: "", defaultFolder: "", autoSave: false, smartFolder: true,
-  filter: "color", autoCapture: true, keepDays: 0,
+  filter: "color", autoCapture: true, keepDays: 0, icloudPath: "Scans",
 };
 const settings = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("ds.settings") || "{}"));
 const saveSettings = () => localStorage.setItem("ds.settings", JSON.stringify(settings));
@@ -1041,9 +1059,50 @@ async function renderHome() {
     return `<button class="doc" data-id="${d.id}"><img src="${u}" alt=""><div class="grow"><div class="name">${esc(d.name)}</div>
       <div class="muted small">${fmtDate(d.createdAt)} · ${d.pages} page${d.pages === 1 ? "" : "s"}</div>${badge}</div></button>`;
   }).join("") || `<div class="empty">${q ? "Nothing matches." : "No scans yet.<br>Tap <b>📷 Scan</b> to start."}</div>`;
+  if (wide()) selectDoc(docs.some((d) => d.id === selectedId) ? selectedId : docs[0] && docs[0].id);
 }
+matchMedia("(min-width: 700px)").addEventListener("change", () => { if (current === "home") renderHome(); });
 let homeUrls = [];
-$("#docList").addEventListener("click", (e) => { const b = e.target.closest(".doc"); if (b) openDoc(b.dataset.id); });
+const wide = () => matchMedia("(min-width: 700px)").matches;
+let selectedId = null, pvUrls = [];
+$("#docList").addEventListener("click", (e) => {
+  const b = e.target.closest(".doc"); if (!b) return;
+  if (wide()) selectDoc(b.dataset.id); else openDoc(b.dataset.id);
+});
+/** Files app link for a scan the Mini saved into iCloud Drive. */
+function filesUrl(doc) {
+  if (!doc.saved || !doc.saved.path) return "";
+  const parts = [...(settings.icloudPath || DEFAULTS.icloudPath).split("/"), ...doc.saved.path.split("/")].filter(Boolean);
+  return "shareddocuments:///private/var/mobile/Library/Mobile%20Documents/com~apple~CloudDocs/" + parts.map(encodeURIComponent).join("/");
+}
+function openInFiles(doc) {
+  const u = filesUrl(doc);
+  if (u) location.href = u; else shareDoc(doc); // not in iCloud yet: the share sheet previews it and offers Save to Files
+}
+async function selectDoc(id) {
+  const P = $("#homePreview");
+  document.querySelectorAll(".doc").forEach((d) => d.classList.toggle("sel", d.dataset.id === id));
+  pvUrls.forEach((u) => URL.revokeObjectURL(u)); pvUrls = [];
+  const doc = id && (await dbGet("docs", id));
+  if (!doc) { selectedId = null; P.innerHTML = `<div class="empty">Select a scan to preview it.</div>`; return; }
+  selectedId = id;
+  pvUrls = (doc.previews || []).map((b) => URL.createObjectURL(b));
+  const inFiles = !!filesUrl(doc);
+  P.innerHTML = `
+    <div class="row" style="margin-bottom:12px;align-items:flex-start"><div class="grow"><div style="font-weight:650;font-size:18px">${esc(doc.name)}</div>
+      <div class="muted small">${fmtDate(doc.createdAt)} · ${doc.pages} page${doc.pages === 1 ? "" : "s"}${doc.saved ? " · iCloud › Scans › " + esc(doc.saved.folder || "") : doc.queued ? " · waiting to save" : ""}</div></div></div>
+    <div class="row wrap" style="margin-bottom:14px">
+      <button class="btn small primary" id="pvOpen">${inFiles ? "Open in Files" : "Open…"}</button>
+      ${inFiles ? '<button class="btn small" id="pvShare">Share…</button>' : ""}
+      <button class="btn small" id="pvDetails">Details</button>
+    </div>
+    ${pvUrls.map((u, i) => `<button class="pv-page" data-i="${i}" aria-label="Open page ${i + 1}"><img src="${u}" alt=""></button>`).join("")}
+    <p class="help" style="text-align:center">${inFiles ? "Tap a page to open the PDF in Files." : "Tap a page to open the PDF. It isn't in iCloud yet, so this opens the share sheet, where you can view it or Save to Files."}</p>`;
+  $("#pvOpen").onclick = () => openInFiles(doc);
+  if (inFiles) $("#pvShare").onclick = () => shareDoc(doc);
+  $("#pvDetails").onclick = () => openDoc(doc.id);
+  P.querySelectorAll(".pv-page").forEach((b) => (b.onclick = () => openInFiles(doc)));
+}
 $("#search").addEventListener("input", () => renderHome());
 
 let docUrls = [];
@@ -1056,7 +1115,7 @@ async function openDoc(id) {
     <div class="card"><div class="preview-strip">${docUrls.map((u) => `<img src="${u}" alt="">`).join("")}</div>
       <label class="field">File name</label><input type="text" id="docName" value="${esc(doc.name)}">
       <p class="help">${fmtDate(doc.createdAt)} · ${doc.pages} page${doc.pages === 1 ? "" : "s"}. ${where}${doc.saved ? " Renaming here doesn't rename the copy already saved." : ""}</p></div>
-    <div class="card"><button class="btn primary" id="docShare" style="width:100%">Share or Save to Files…</button>
+    <div class="card">${filesUrl(doc) ? '<button class="btn primary" id="docFiles" style="width:100%;margin-bottom:10px">Open in Files</button>' : ""}<button class="btn ${filesUrl(doc) ? "" : "primary"}" id="docShare" style="width:100%">Share or Save to Files…</button>
     ${serverOn() ? `<label class="field">iCloud folder</label>${folderSelect("docFolder", (doc.saved && doc.saved.folder) || doc.fields?.folder || settings.defaultFolder)}
       <button class="btn" id="docSave" style="width:100%;margin-top:10px">${doc.saved ? "Save another copy to iCloud" : "Save to iCloud"}</button><div id="docStatus" class="status"></div>` : ""}</div>
     <div class="card"><details><summary>Text found in the document</summary><textarea readonly>${esc(doc.text || "(none)")}</textarea>
@@ -1066,6 +1125,7 @@ async function openDoc(id) {
   const nameIn = $("#docName");
   nameIn.addEventListener("change", async () => { doc.name = cleanName(nameIn.value) || doc.name; nameIn.value = doc.name; $("#v-doc h1").textContent = doc.name; await dbPut("docs", doc); });
   $("#docShare").onclick = () => shareDoc(doc);
+  if ($("#docFiles")) $("#docFiles").onclick = () => openInFiles(doc);
   $("#docCopy").onclick = async () => { try { await navigator.clipboard.writeText(doc.text || ""); toast("Copied"); } catch (_) { toast("Couldn't copy"); } };
   $("#docDelete").onclick = async () => { if (!confirm("Delete this scan from the app?")) return; await dbDel("docs", doc.id); await dbDel("outbox", doc.id); updateOutboxBadge(); show("home"); renderHome(); };
   if (serverOn()) {
@@ -1108,6 +1168,8 @@ function renderSettings() {
       <div class="toggle"><span>Save automatically after each scan</span><input type="checkbox" id="sAuto" ${S.autoSave ? "checked" : ""}></div>
       <div class="toggle"><span>Let Claude pick the folder</span><input type="checkbox" id="sSmartFolder" ${S.smartFolder ? "checked" : ""}></div>
       <p class="help">When Claude can't tell, the default folder is used. If the Mini can't be reached, scans wait and save the next time it can.</p>
+      <label class="field">Where the save folder is in iCloud Drive</label><input type="text" id="sIcloud" value="${esc(S.icloudPath)}" autocapitalize="off" spellcheck="false">
+      <p class="help">Used for <b>Open in Files</b>. "Scans" means iCloud Drive › Scans.</p>
     </div>
     <div class="card"><b>Scanning</b>
       <label class="field">Default look</label><select id="sFilter">${FILTERS.map(([k, n]) => `<option value="${k}" ${S.filter === k ? "selected" : ""}>${n}</option>`).join("")}</select>
@@ -1128,6 +1190,7 @@ function renderSettings() {
   bind("#sFilter", "filter");
   bind("#sAutoCap", "autoCapture", "change", (el) => { autoCap = el.checked; return el.checked; });
   bind("#sKeep", "keepDays", "change", (el) => +el.value);
+  bind("#sIcloud", "icloudPath", "change", (el) => el.value.trim().replace(/^\/+|\/+$/g, "") || DEFAULTS.icloudPath);
   const fs = $("#sFolder"); wireFolderSelect(fs);
   fs.addEventListener("change", () => { if (fs.value !== "__new") { settings.defaultFolder = fs.value; saveSettings(); } });
   $("#sTest").onclick = async () => {

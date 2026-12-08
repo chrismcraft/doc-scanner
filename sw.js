@@ -1,5 +1,5 @@
 // Doc Scanner service worker: app shell precached, big libraries cached on first use.
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `shell-${VERSION}`;
 const LIBS = "libs-v1"; // vendor files have versioned names, so this cache rarely needs to change
 const SHELL_FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
