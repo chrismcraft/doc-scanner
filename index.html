@@ -880,11 +880,30 @@ async function buildPdf(pageData, title) {
 const srv = (path) => settings.serverUrl.replace(/\/+$/, "") + path;
 let folderCache = JSON.parse(localStorage.getItem("ds.folders") || "[]");
 async function fetchFolders() {
-  const r = await fetch(srv("/folders"), { headers: { Authorization: "Bearer " + settings.serverToken } });
+  if (/[^\x20-\x7e]/.test(settings.serverToken)) throw new Error("the password has a special character (often a curly quote or long dash the keyboard swapped in). Retype it, or pick a password with only letters and numbers");
+  let r;
+  try { r = await fetch(srv("/folders"), { headers: { Authorization: "Bearer " + settings.serverToken }, cache: "no-store" }); }
+  catch (e) { throw new Error(await diagnose()); }
   if (!r.ok) throw new Error(r.status === 401 ? "wrong password" : "server error " + r.status);
   folderCache = (await r.json()).folders || [];
   localStorage.setItem("ds.folders", JSON.stringify(folderCache));
   return folderCache;
+}
+/** Work out why the Mini couldn't be reached, in plain words. */
+async function diagnose() {
+  const base = settings.serverUrl;
+  if (!/^https:\/\//i.test(base) && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(base)) return "the address must start with https://";
+  try {
+    const h = await (await fetch(srv("/health"), { cache: "no-store" })).json();
+    if (h.site_ok === false) return `the Mini is reachable but doesn't allow this site. On the Mini, set SCAN_ORIGINS=${location.origin} in .env and restart the server`;
+    if (h.root_ok === false) return "the Mini is reachable but can't see the iCloud folder (see step 4 of the server README)";
+    return "the Mini answered a simple check but blocked the password request. Please send Claude the last lines of the server log";
+  } catch (_) {}
+  try {
+    await fetch(srv("/health"), { mode: "no-cors", cache: "no-store" });
+    return `the Mini is reachable but refused this site. On the Mini, set SCAN_ORIGINS=${location.origin} in .env, then restart the server`;
+  } catch (_) {}
+  return "can't reach the Mini. Check the address and that Tailscale is on";
 }
 async function sendToServer(pdf, name, folder) {
   const r = await fetch(srv("/save"), {
@@ -1161,7 +1180,7 @@ function renderSettings() {
     <div class="card"><b>Save to iCloud with your Mac Mini</b>
       <p class="help">Your Mac Mini receives each PDF over Tailscale and drops it into a folder in iCloud Drive. See the setup steps in the project's README.</p>
       <label class="field">Server address</label><input type="url" id="sUrl" value="${esc(S.serverUrl)}" placeholder="https://mini.your-tailnet.ts.net/scan" autocapitalize="off" spellcheck="false">
-      <label class="field">Password</label><input type="password" id="sToken" value="${esc(S.serverToken)}" autocomplete="off">
+      <label class="field">Password</label><input type="password" id="sToken" value="${esc(S.serverToken)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <div class="row" style="margin-top:10px"><button class="btn small" id="sTest">Connect and load folders</button></div>
       <div id="sStatus" class="status"></div>
       <label class="field">Default folder</label>${folderSelect("sFolder", S.defaultFolder)}
@@ -1197,7 +1216,7 @@ function renderSettings() {
     settings.serverUrl = $("#sUrl").value.trim().replace(/\/+$/, ""); settings.serverToken = $("#sToken").value.trim(); saveSettings();
     statusEl($("#sStatus"), "warn", "Connecting…");
     try { const f = await fetchFolders(); statusEl($("#sStatus"), "ok", `✓ Connected. ${f.length} folder${f.length === 1 ? "" : "s"} found.`); const keep = settings.defaultFolder; renderSettings(); $("#sFolder").value = keep; statusEl($("#sStatus"), "ok", `✓ Connected. ${f.length} folder${f.length === 1 ? "" : "s"} found.`); flushOutbox(); }
-    catch (e) { statusEl($("#sStatus"), "bad", "Couldn't connect: " + (e.message === "Failed to fetch" || e.message === "Load failed" ? "check the address and that Tailscale is on" : e.message)); }
+    catch (e) { statusEl($("#sStatus"), "bad", "Couldn't connect: " + e.message); }
   };
 }
 

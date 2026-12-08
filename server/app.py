@@ -26,7 +26,13 @@ TOKEN = os.environ.get("SCAN_TOKEN", "")
 PORT = int(os.environ.get("SCAN_PORT", "8788"))
 HOST = os.environ.get("SCAN_HOST", "0.0.0.0")
 ROOT = Path(os.environ.get("SCAN_ROOT", "/scans")).resolve()
-ORIGINS = [o.strip() for o in os.environ.get("SCAN_ORIGINS", "https://chrismcraft.github.io").split(",") if o.strip()]
+def norm_origin(o):
+    """'https://Chrismcraft.github.io/doc-scanner/' -> 'https://chrismcraft.github.io' (browsers send only scheme + host)."""
+    m = re.match(r"^\s*(https?://[^/\s]+)", o or "", re.I)
+    return m.group(1).lower() if m else ""
+
+
+ORIGINS = {norm_origin(o) for o in os.environ.get("SCAN_ORIGINS", "https://chrismcraft.github.io").split(",") if norm_origin(o)}
 DEPTH = int(os.environ.get("SCAN_DEPTH", "3"))
 MAX_BODY = 150 * 1024 * 1024
 
@@ -99,13 +105,20 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0].rstrip("/")
         return re.sub(r"^/scan(?=/|$)", "", path) or "/"
 
+    def origin_ok(self):
+        origin = self.headers.get("Origin")
+        return None if origin is None else norm_origin(origin) in ORIGINS
+
     def cors(self):
         origin = self.headers.get("Origin", "")
-        if origin in ORIGINS:
+        if self.origin_ok() is False:
+            self.log_message("refused site %s (allowed: %s; change SCAN_ORIGINS in .env)", origin, ", ".join(sorted(ORIGINS)))
+        if self.origin_ok():
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
             self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Folder, X-Filename")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
             self.send_header("Access-Control-Max-Age", "86400")
 
     def reply(self, code, obj):
@@ -128,12 +141,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.cors()
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self):
         r = self.route()
         if r == "/health":
-            return self.reply(200, {"ok": True, "root_ok": ROOT.is_dir()})
+            return self.reply(200, {"ok": True, "root_ok": ROOT.is_dir(), "site_ok": self.origin_ok()})
         if r == "/folders":
             if not self.authed():
                 return
@@ -178,5 +192,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not ROOT.is_dir():
         print(f"Warning: save folder {ROOT} does not exist yet", file=sys.stderr)
-    print(f"Doc Scanner save server on {HOST}:{PORT}, saving into {ROOT}", file=sys.stderr)
+    print(f"Doc Scanner save server on {HOST}:{PORT}, saving into {ROOT}, allowing {', '.join(sorted(ORIGINS))}", file=sys.stderr)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
