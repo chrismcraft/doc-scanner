@@ -14,13 +14,15 @@ A small Python service in Docker. The scanner app sends it each finished PDF, an
    cp .env.example .env
    open -e .env
    ```
-   Change `SCAN_TOKEN` to a long password. Check `ICLOUD_SCANS` points at the folder from step 1 (replace `chris` with your Mac username if different; `whoami` shows it). Save.
+   Change `SCAN_TOKEN` to a long password. Check `ICLOUD_SCANS` points at the folder from step 1. The part after `/Users/` must be your Mac username exactly (`whoami` shows it, e.g. `chriscraft`). Save.
 
 4. **Start it:**
    ```sh
    docker compose up -d --build
    curl http://127.0.0.1:8788/health      # should print {"ok": true, "root_ok": true}
    ```
+   It runs as its own Compose project called `doc-scanner`, so it doesn't touch the golf sync container. If you ever see a warning about "orphan containers (castle-high-sync)", ignore it and **don't** use `--remove-orphans`.
+   If you get `mkdir /host_mnt/Users/...: permission denied`, the username in `ICLOUD_SCANS` is wrong; fix it in `.env` and run the `up` line again.
    If `root_ok` is `false`, Docker can't see the iCloud folder: open **System Settings › Privacy & Security › Full Disk Access**, turn on **Docker**, restart Docker Desktop and run the `docker compose up -d` line again.
 
 5. **Publish it on your tailnet** under `/scan`, alongside `/golf`:

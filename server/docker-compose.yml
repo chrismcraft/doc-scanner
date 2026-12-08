@@ -1,3 +1,6 @@
+# Fixed project name so it never clashes with other compose apps in a folder called "server" (like the golf sync).
+name: doc-scanner
+
 services:
   doc-scanner-save:
     build: .
