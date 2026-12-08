@@ -414,24 +414,57 @@ function renderPage(img, quad, rot, filter) {
   } finally { mats.forEach((m) => { try { m.delete(); } catch (_) {} }); }
 }
 
+function sharpen(mat, M, amount = 0.6) {
+  // unsharp mask: brings back edges softened by the camera and the straightening
+  const blur = M(new cv.Mat());
+  cv.GaussianBlur(mat, blur, new cv.Size(0, 0), 1.6);
+  cv.addWeighted(mat, 1 + amount, blur, -amount, 0, mat);
+}
+
 function enhance(rgba, filter, M) {
-  if (filter === "original") return rgba;
+  if (filter === "original") { const o = M(new cv.Mat()); cv.cvtColor(rgba, o, cv.COLOR_RGBA2RGB); sharpen(o, M, 0.4); return o; }
   const work = M(new cv.Mat());
   cv.cvtColor(rgba, work, filter === "color" ? cv.COLOR_RGBA2RGB : cv.COLOR_RGBA2GRAY);
-  // Estimate the paper (background) and divide it out: removes shadows and makes paper white.
+  // Estimate the paper (background) so it can be divided out: removes shadows and makes paper white.
   const small = M(new cv.Mat());
   cv.resize(work, small, new cv.Size(0, 0), 0.25, 0.25, cv.INTER_AREA);
   const k = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7)));
   cv.dilate(small, small, k);
   cv.medianBlur(small, small, 21);
-  const bg = M(new cv.Mat()); cv.resize(small, bg, work.size(), 0, 0, cv.INTER_LINEAR);
-  const out = M(new cv.Mat()); cv.divide(work, bg, out, 255);
+  // Only treat it as paper if most of the background really is light. Screens, photos and dark
+  // forms aren't, and dividing them out leaves dark smudges around text.
+  const sg = M(new cv.Mat());
+  if (small.channels() === 3) cv.cvtColor(small, sg, cv.COLOR_RGB2GRAY); else small.copyTo(sg);
+  const dark = M(new cv.Mat()); cv.threshold(sg, dark, 150, 255, cv.THRESH_BINARY_INV);
+  const paperLike = cv.countNonZero(dark) / (sg.rows * sg.cols) < 0.12;
+  let out;
+  if (paperLike) {
+    const bg = M(new cv.Mat()); cv.resize(small, bg, work.size(), 0, 0, cv.INTER_LINEAR);
+    out = M(new cv.Mat()); cv.divide(work, bg, out, 255);
+  } else {
+    out = work;
+    if (filter === "bw") cv.cvtColor(out, out, cv.COLOR_RGB2GRAY);
+  }
   if (filter === "bw") {
     cv.adaptiveThreshold(out, out, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 31, 12);
   } else {
-    out.convertTo(out, -1, 1.2, -38); // a little more contrast so text is crisp
+    sharpen(out, M, 0.6);
+    if (paperLike) out.convertTo(out, -1, 1.2, -38); // a little more contrast so text is crisp
+    else out.convertTo(out, -1, 1.1, -8);
   }
   return out;
+}
+
+/** How sharp a frame is (variance of the Laplacian on a small copy). */
+function sharpness(canvas) {
+  const mats = []; const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.imread(canvas)), g = M(new cv.Mat()), lap = M(new cv.Mat());
+    cv.cvtColor(src, g, cv.COLOR_RGBA2GRAY);
+    cv.Laplacian(g, lap, cv.CV_64F);
+    const mean = M(new cv.Mat()), sd = M(new cv.Mat()); cv.meanStdDev(lap, mean, sd);
+    return sd.doubleAt(0, 0) ** 2;
+  } finally { mats.forEach((m) => m.delete()); }
 }
 
 /* ---------- pages of the current scan (persisted as a draft) ---------- */
@@ -579,7 +612,14 @@ async function capture() {
   try {
     const v = $("#camVideo");
     const f = $("#flash"); f.style.transition = "none"; f.style.opacity = ".8"; requestAnimationFrame(() => { f.style.transition = "opacity .3s"; f.style.opacity = "0"; });
-    const canvas = await normalizePhoto(v);
+    // Take a short burst and keep the sharpest frame, so a small shake doesn't blur the page.
+    let canvas = null, best = -1;
+    for (let i = 0; i < 4; i++) {
+      if (i) await new Promise((r) => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => r()) : setTimeout(r, 70)));
+      const c = await normalizePhoto(v);
+      const sc = sharpness(smallCopy(c, 900));
+      if (sc > best) { if (canvas) canvas.width = canvas.height = 0; canvas = c; best = sc; } else c.width = c.height = 0;
+    }
     const quad = det.smooth ? det.smooth.map((p) => ({ ...p })) : FULL_QUAD();
     det.last = quad; det.armed = false; det.hist = [];
     if (navigator.vibrate) navigator.vibrate(30);
