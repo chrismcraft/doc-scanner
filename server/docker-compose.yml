@@ -1,0 +1,12 @@
+services:
+  doc-scanner-save:
+    build: .
+    container_name: doc-scanner-save
+    restart: unless-stopped
+    env_file: .env
+    # Only reachable from the Mac Mini itself; Tailscale Serve publishes it to your tailnet over HTTPS.
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      # The iCloud Drive folder scans are saved into (set ICLOUD_SCANS in .env).
+      - "${ICLOUD_SCANS:?Set ICLOUD_SCANS in .env}:/scans"

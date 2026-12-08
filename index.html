@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Doc Scanner</title>
+<meta name="theme-color" content="#1f5ca8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scanner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  --bg: #f3f5f8; --card: #fff; --text: #142033; --muted: #66748a; --line: #dfe4ec;
+  --accent: #1f5ca8; --accent-2: #e8f0fb; --ok: #1d8a4e; --warn: #b26a00; --bad: #c0392b; --hi: #ffd246;
+  --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1724; --card: #18243a; --text: #e9eef6; --muted: #93a1b8; --line: #283753; --accent: #5b9bf0; --accent-2: #1d3150; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; overscroll-behavior: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+.view { position: fixed; inset: 0; display: none; flex-direction: column; background: var(--bg); }
+.view.on { display: flex; }
+header.bar { display: flex; align-items: center; gap: 8px; padding: calc(var(--safe-t) + 10px) 14px 10px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 52px; }
+header.bar h1 { font-size: 19px; margin: 0; flex: 1; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(var(--safe-b) + 110px); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 16px; border-radius: 12px; background: var(--accent-2); color: var(--accent); font-weight: 600; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.danger { color: var(--bad); }
+.btn.small { padding: 7px 11px; font-size: 14px; border-radius: 10px; }
+.btn:disabled { opacity: .45; }
+.link { color: var(--accent); font-weight: 600; padding: 6px 4px; }
+.icon-btn { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 20px; font-size: 21px; }
+.card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.row.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+label.field { display: block; margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+input[type=text], input[type=password], input[type=url], input[type=search], select, textarea {
+  width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
+textarea { min-height: 120px; font-size: 13px; }
+.toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.toggle input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.bottombar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(var(--safe-b) + 12px); background: var(--card); border-top: 1px solid var(--line); display: flex; gap: 10px; }
+.bottombar .btn { flex: 1; }
+.fab { position: absolute; right: 18px; bottom: calc(var(--safe-b) + 22px); display: flex; gap: 10px; }
+.fab .btn { box-shadow: 0 6px 18px rgba(0,0,0,.25); padding: 15px 22px; border-radius: 30px; font-size: 17px; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 100px); transform: translateX(-50%); background: rgba(20,32,51,.94); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 88vw; z-index: 99; display: none; text-align: center; }
+
+/* library */
+.doc { display: flex; gap: 12px; align-items: center; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; width: 100%; text-align: left; }
+.doc img { width: 52px; height: 68px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: #fff; flex: none; }
+.doc .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.badge { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 9px; background: var(--accent-2); color: var(--accent); margin-top: 3px; }
+.badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.badge.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+
+/* camera */
+#v-camera { background: #000; color: #fff; }
+#camWrap { position: relative; flex: 1; overflow: hidden; }
+#camVideo, #camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+#camVideo { object-fit: contain; }
+#camTop { position: absolute; top: 0; left: 0; right: 0; padding: calc(var(--safe-t) + 8px) 12px 8px; display: flex; align-items: center; gap: 8px; background: linear-gradient(rgba(0,0,0,.6), transparent); z-index: 2; }
+#camTop .btn { background: rgba(255,255,255,.16); color: #fff; }
+#camTop .btn.on { background: var(--hi); color: #000; }
+#camHint { position: absolute; left: 50%; top: calc(var(--safe-t) + 64px); transform: translateX(-50%); background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 10px; font-size: 14px; z-index: 2; white-space: nowrap; }
+#camBottom { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px calc(var(--safe-b) + 14px); background: #000; }
+#shutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.9); box-shadow: inset 0 0 0 3px #000; }
+#shutter:active { transform: scale(.94); }
+#camThumb { width: 56px; height: 72px; border-radius: 8px; border: 2px solid #fff; background: #222 center/cover no-repeat; position: relative; }
+#camCount { position: absolute; top: -8px; right: -8px; background: var(--hi); color: #000; font-weight: 700; font-size: 13px; min-width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
+#camDone { color: var(--hi); font-weight: 700; font-size: 17px; width: 70px; text-align: right; }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: #fff; background: #000; z-index: 3; text-align: center; padding: 30px; }
+.spinner { width: 34px; height: 34px; border: 4px solid rgba(255,255,255,.25); border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; }
+.spinner.dark { border-color: var(--line); border-top-color: var(--accent); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* review */
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; }
+.page { position: relative; background: #fff; border-radius: 8px; border: 1px solid var(--line); aspect-ratio: 3/4; overflow: hidden; }
+.page img { width: 100%; height: 100%; object-fit: contain; }
+.page .num { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; padding: 1px 7px; border-radius: 8px; }
+.page .busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.6); }
+
+/* edit */
+#editStage { position: relative; flex: 1; overflow: hidden; background: #111; touch-action: none; }
+#editCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.seg { display: flex; background: var(--bg); border-radius: 10px; padding: 3px; }
+.seg button { flex: 1; padding: 7px 10px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--muted); }
+.seg button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; }
+.chip { padding: 7px 13px; border-radius: 16px; background: var(--accent-2); color: var(--accent); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.chip.on { background: var(--accent); color: #fff; }
+#editTools { padding: 10px 14px 0; background: var(--card); }
+
+/* finish */
+.progress { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 12px 0 6px; }
+.progress div { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.preview-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.preview-strip img { height: 170px; border-radius: 6px; border: 1px solid var(--line); background: #fff; }
+.status { padding: 8px 10px; border-radius: 10px; font-size: 14px; margin-top: 10px; display: none; }
+.status.ok { display: block; background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+.status.warn { display: block; background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.status.bad { display: block; background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
+.help { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+</style>
+</head>
+<body>
+
+<!-- Library -->
+<section class="view on" id="v-home">
+  <header class="bar">
+    <h1>Scanner</h1>
+    <span id="outboxBadge" class="badge warn" style="display:none"></span>
+    <button class="icon-btn" id="btnSettings" aria-label="Settings">⚙︎</button>
+  </header>
+  <div class="scroll">
+    <div id="draftBanner" class="card" style="display:none">
+      <div class="row"><div class="grow"><b>Unfinished scan</b><div class="muted small" id="draftInfo"></div></div>
+      <button class="btn small primary" id="btnResume">Continue</button></div>
+    </div>
+    <input type="search" id="search" placeholder="Search names and text" style="margin-bottom:12px">
+    <div id="docList"></div>
+  </div>
+  <div class="fab">
+    <button class="btn" id="btnImport">🖼 Import</button>
+    <button class="btn primary" id="btnScan">📷 Scan</button>
+  </div>
+  <input type="file" id="fileInput" accept="image/*" multiple hidden>
+</section>
+
+<!-- Camera -->
+<section class="view" id="v-camera">
+  <div id="camWrap">
+    <video id="camVideo" playsinline muted autoplay></video>
+    <canvas id="camOverlay"></canvas>
+    <div id="flash"></div>
+    <div id="camTop">
+      <button class="btn small" id="camClose">Cancel</button>
+      <div class="grow"></div>
+      <button class="btn small" id="camTorch" style="display:none">⚡︎ Light</button>
+      <button class="btn small" id="camAuto">Auto</button>
+      <button class="btn small" id="camImport">🖼</button>
+    </div>
+    <div id="camHint">Point at a document</div>
+    <div class="loading" id="camLoading"><div class="spinner"></div><div id="camLoadingText">Starting scanner…</div></div>
+  </div>
+  <div id="camBottom">
+    <button id="camThumb" aria-label="Review pages"><span id="camCount">0</span></button>
+    <button id="shutter" aria-label="Take photo"></button>
+    <button id="camDone">Done</button>
+  </div>
+</section>
+
+<!-- Review pages -->
+<section class="view" id="v-review">
+  <header class="bar">
+    <button class="link" id="revDiscard">Discard</button>
+    <h1 style="text-align:center" id="revTitle">Pages</h1>
+    <button class="link" id="revAdd">+ Add</button>
+  </header>
+  <div class="scroll">
+    <div class="pages" id="pageGrid"></div>
+    <p class="muted small" style="margin-top:14px">Tap a page to adjust its corners, rotate it or change the look.</p>
+  </div>
+  <div class="bottombar">
+    <button class="btn" id="revImport">🖼 Import</button>
+    <button class="btn primary" id="revSave">Make PDF</button>
+  </div>
+</section>
+
+<!-- Edit one page -->
+<section class="view" id="v-edit">
+  <header class="bar">
+    <button class="link" id="editBack">‹ Pages</button>
+    <h1 style="text-align:center" id="editTitle">Page</h1>
+    <button class="link" id="editDone">Done</button>
+  </header>
+  <div id="editTools">
+    <div class="seg"><button id="segCrop" class="on">Corners</button><button id="segLook">Look</button></div>
+    <div id="cropTools" class="row" style="padding:10px 0">
+      <button class="btn small" id="editAuto">Auto detect</button>
+      <button class="btn small" id="editFull">Whole photo</button>
+      <div class="grow"></div>
+    </div>
+    <div id="lookTools" style="display:none;padding:10px 0">
+      <div class="chips" id="filterChips"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn small" id="rotL">⟲ Rotate</button>
+        <button class="btn small" id="rotR">⟳ Rotate</button>
+      </div>
+    </div>
+  </div>
+  <div id="editStage"><canvas id="editCanvas"></canvas></div>
+  <div class="bottombar" style="position:static">
+    <button class="btn" id="movePrev">◀︎ Earlier</button>
+    <button class="btn danger" id="editDelete">Delete</button>
+    <button class="btn" id="moveNext">Later ▶︎</button>
+  </div>
+</section>
+
+<!-- Finish -->
+<section class="view" id="v-finish">
+  <header class="bar"><h1 id="finTitle">Making PDF</h1><button class="link" id="finDone" style="display:none">Done</button></header>
+  <div class="scroll">
+    <div id="finWorking" class="card">
+      <div id="finStep">Preparing…</div>
+      <div class="progress"><div id="finBar"></div></div>
+      <div class="muted small">Reading text happens on this phone. The first scan downloads the reader once.</div>
+    </div>
+    <div id="finResult" style="display:none"></div>
+  </div>
+</section>
+
+<!-- Document details -->
+<section class="view" id="v-doc">
+  <header class="bar"><button class="link" id="docBack">‹ Library</button><h1></h1></header>
+  <div class="scroll" id="docBody"></div>
+</section>
+
+<!-- Settings -->
+<section class="view" id="v-settings">
+  <header class="bar"><button class="link" id="setBack">‹ Back</button><h1>Settings</h1></header>
+  <div class="scroll" id="setBody"></div>
+</section>
+
+<div id="toast"></div>
+
+<script src="vendor/pdf-lib-1.17.1.min.js"></script>
+<script>
+"use strict";
+/* ---------- small helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.style.display = "none"), ms);
+}
+function show(id) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + id));
+  current = id;
+}
+let current = "home";
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) return res();
+    const s = document.createElement("script"); s.src = src; s.dataset.src = src;
+    s.onload = res; s.onerror = () => rej(new Error("Could not load " + src)); document.head.appendChild(s);
+  });
+}
+const fmtDate = (ts) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function canvasToBlob(c, type = "image/jpeg", q = 0.85) { return new Promise((r) => c.toBlob(r, type, q)); }
+
+/* ---------- settings (stored on this device only) ---------- */
+const DEFAULTS = {
+  apiKey: "", model: "claude-haiku-5-5", smartNames: true, pattern: "{date} {from} - {title}",
+  serverUrl: "", serverToken: "", defaultFolder: "", autoSave: false, smartFolder: true,
+  filter: "color", autoCapture: true, keepDays: 0,
+};
+const settings = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("ds.settings") || "{}"));
+const saveSettings = () => localStorage.setItem("ds.settings", JSON.stringify(settings));
+const serverOn = () => !!(settings.serverUrl && settings.serverToken);
+
+/* ---------- IndexedDB ---------- */
+let dbp;
+function db() {
+  return (dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open("docscanner", 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore("draft", { keyPath: "id" });
+      d.createObjectStore("docs", { keyPath: "id" });
+      d.createObjectStore("outbox", { keyPath: "id" });
+    };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode); const s = t.objectStore(store); let out;
+    Promise.resolve(fn(s)).then((v) => (out = v));
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const dbAll = (store) => tx(store, "readonly", (s) => req(s.getAll()));
+const dbGet = (store, id) => tx(store, "readonly", (s) => req(s.get(id)));
+const dbPut = (store, v) => tx(store, "readwrite", (s) => { s.put(v); });
+const dbDel = (store, id) => tx(store, "readwrite", (s) => { s.delete(id); });
+const dbClear = (store) => tx(store, "readwrite", (s) => { s.clear(); });
+
+/* ---------- OpenCV ---------- */
+let cv = null;
+async function loadCV() {
+  if (cv) return;
+  await loadScript("vendor/opencv-4.10.0.js");
+  const g = window.cv;
+  // The module is thenable; wrap it so awaiting doesn't loop.
+  const m = await new Promise((res) => {
+    if (g && g.Mat) return res({ m: g });
+    if (g && typeof g.then === "function") return g.then((mod) => res({ m: mod }));
+    g.onRuntimeInitialized = () => res({ m: g });
+  });
+  cv = m.m;
+  // Remove the module's then() so promises never try to unwrap it (that loops forever).
+  try { delete cv.then; } catch (_) {}
+  if (typeof cv.then === "function") cv.then = undefined;
+}
+
+function orderCorners(pts) {
+  // returns [tl, tr, br, bl]
+  const c = { x: pts.reduce((a, p) => a + p.x, 0) / 4, y: pts.reduce((a, p) => a + p.y, 0) / 4 };
+  const s = pts.slice().sort((a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x));
+  // s is clockwise starting near -180deg (left). Rotate so first is top-left (min x+y).
+  let i0 = 0; s.forEach((p, i) => { if (p.x + p.y < s[i0].x + s[i0].y) i0 = i; });
+  return [0, 1, 2, 3].map((k) => s[(i0 + k) % 4]);
+}
+
+/** Find the document's four corners in a canvas. Returns normalized corners or null. */
+function detectQuad(canvas) {
+  const W = canvas.width, H = canvas.height;
+  const mats = [];
+  const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.imread(canvas));
+    const gray = M(new cv.Mat()); cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    cv.GaussianBlur(gray, gray, new cv.Size(5, 5), 0);
+    const k = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(9, 9)));
+    cv.morphologyEx(gray, gray, cv.MORPH_CLOSE, k); // wash out the text, keep the page edge
+    const edges = M(new cv.Mat()); cv.Canny(gray, edges, 30, 90);
+    const k2 = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(3, 3)));
+    cv.dilate(edges, edges, k2);
+    const contours = M(new cv.MatVector()), hier = M(new cv.Mat());
+    cv.findContours(edges, contours, hier, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+    let best = null, bestArea = W * H * 0.12;
+    for (let i = 0; i < contours.size(); i++) {
+      const c = contours.get(i);
+      if (cv.contourArea(c) < bestArea * 0.6) { c.delete(); continue; }
+      const hull = new cv.Mat(); cv.convexHull(c, hull);
+      const peri = cv.arcLength(hull, true);
+      for (const eps of [0.02, 0.035, 0.05]) {
+        const ap = new cv.Mat(); cv.approxPolyDP(hull, ap, eps * peri, true);
+        if (ap.rows === 4 && cv.isContourConvex(ap)) {
+          const a = cv.contourArea(ap);
+          if (a > bestArea) {
+            bestArea = a; const d = ap.data32S;
+            best = [0, 1, 2, 3].map((j) => ({ x: d[j * 2] / W, y: d[j * 2 + 1] / H }));
+          }
+          ap.delete(); break;
+        }
+        ap.delete();
+      }
+      hull.delete(); c.delete();
+    }
+    if (!best) return null;
+    const q = orderCorners(best);
+    // reject shapes that are far from a rectangle seen in perspective
+    const ang = q.map((p, i) => {
+      const a = q[(i + 3) % 4], b = q[(i + 1) % 4];
+      const v1 = { x: (a.x - p.x) * W, y: (a.y - p.y) * H }, v2 = { x: (b.x - p.x) * W, y: (b.y - p.y) * H };
+      return Math.acos(clamp((v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y)), -1, 1)) * 180 / Math.PI;
+    });
+    if (ang.some((a) => a < 50 || a > 130)) return null;
+    return q;
+  } catch (e) { console.warn("detect", e); return null; }
+  finally { mats.forEach((m) => m.delete()); }
+}
+
+const FULL_QUAD = () => [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+const MAX_OUT = 2200; // longest side of a finished page, ~200 dpi for letter size
+
+/** Crop + straighten + enhance one page. Returns a canvas. */
+function renderPage(img, quad, rot, filter) {
+  const W = img.width, H = img.height;
+  const c0 = document.createElement("canvas"); c0.width = W; c0.height = H;
+  c0.getContext("2d").drawImage(img, 0, 0);
+  const mats = []; const M = (m) => (mats.push(m), m);
+  try {
+    const src = M(cv.imread(c0));
+    c0.width = c0.height = 0;
+    const p = quad.map((q) => ({ x: q.x * W, y: q.y * H }));
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    let w = Math.max(d(p[0], p[1]), d(p[3], p[2])), h = Math.max(d(p[0], p[3]), d(p[1], p[2]));
+    const s = Math.min(1, MAX_OUT / Math.max(w, h)); w = Math.max(8, Math.round(w * s)); h = Math.max(8, Math.round(h * s));
+    const from = M(cv.matFromArray(4, 1, cv.CV_32FC2, p.flatMap((q) => [q.x, q.y])));
+    const m = Math.round(Math.max(w, h) * 0.005); // trim a sliver so no table edge shows along the border
+    const to = M(cv.matFromArray(4, 1, cv.CV_32FC2, [-m, -m, w + m, -m, w + m, h + m, -m, h + m]));
+    const T = M(cv.getPerspectiveTransform(from, to));
+    let out = M(new cv.Mat());
+    cv.warpPerspective(src, out, T, new cv.Size(w, h), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+    const r = ((rot % 360) + 360) % 360;
+    if (r) { const o2 = M(new cv.Mat()); cv.rotate(out, o2, r === 90 ? cv.ROTATE_90_CLOCKWISE : r === 180 ? cv.ROTATE_180 : cv.ROTATE_90_COUNTERCLOCKWISE); out = o2; }
+    out = enhance(out, filter, M);
+    const canvas = document.createElement("canvas");
+    cv.imshow(canvas, out);
+    return canvas;
+  } finally { mats.forEach((m) => { try { m.delete(); } catch (_) {} }); }
+}
+
+function enhance(rgba, filter, M) {
+  if (filter === "original") return rgba;
+  const work = M(new cv.Mat());
+  cv.cvtColor(rgba, work, filter === "color" ? cv.COLOR_RGBA2RGB : cv.COLOR_RGBA2GRAY);
+  // Estimate the paper (background) and divide it out: removes shadows and makes paper white.
+  const small = M(new cv.Mat());
+  cv.resize(work, small, new cv.Size(0, 0), 0.25, 0.25, cv.INTER_AREA);
+  const k = M(cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(7, 7)));
+  cv.dilate(small, small, k);
+  cv.medianBlur(small, small, 21);
+  const bg = M(new cv.Mat()); cv.resize(small, bg, work.size(), 0, 0, cv.INTER_LINEAR);
+  const out = M(new cv.Mat()); cv.divide(work, bg, out, 255);
+  if (filter === "bw") {
+    cv.adaptiveThreshold(out, out, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY, 31, 12);
+  } else {
+    out.convertTo(out, -1, 1.2, -38); // a little more contrast so text is crisp
+  }
+  return out;
+}
+
+/* ---------- pages of the current scan (persisted as a draft) ---------- */
+let pages = []; // {id, orig:Blob, quad, rot, filter, proc:Blob, thumb:url, busy}
+const FILTERS = [["color", "Color"], ["gray", "Grayscale"], ["bw", "Black & white"], ["original", "Original"]];
+
+async function savePageDraft(p, i) {
+  await dbPut("draft", { id: p.id, order: i ?? pages.indexOf(p), orig: p.orig, quad: p.quad, rot: p.rot, filter: p.filter, proc: p.proc || null, w: p.w, h: p.h });
+}
+async function saveOrder() { for (let i = 0; i < pages.length; i++) await savePageDraft(pages[i], i); }
+async function loadDraft() {
+  const rows = (await dbAll("draft")).sort((a, b) => a.order - b.order);
+  pages.forEach((p) => p.thumb && URL.revokeObjectURL(p.thumb));
+  pages = rows.map((r) => ({ ...r, thumb: r.proc ? URL.createObjectURL(r.proc) : null }));
+}
+async function clearDraft() {
+  pages.forEach((p) => p.thumb && URL.revokeObjectURL(p.thumb));
+  pages = []; await dbClear("draft");
+}
+
+async function blobToImage(blob) {
+  return await createImageBitmap(blob);
+}
+
+/** Downscale a photo to keep memory sane on phones. */
+async function normalizePhoto(source, maxSide = 3200) {
+  const w0 = source.videoWidth || source.width, h0 = source.videoHeight || source.height;
+  const s = Math.min(1, maxSide / Math.max(w0, h0));
+  const c = document.createElement("canvas"); c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
+  c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+  return c;
+}
+function smallCopy(canvas, side = 480) {
+  const s = Math.min(1, side / Math.max(canvas.width, canvas.height));
+  const c = document.createElement("canvas"); c.width = Math.round(canvas.width * s); c.height = Math.round(canvas.height * s);
+  c.getContext("2d").drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function addPageFromCanvas(canvas, quad) {
+  const p = { id: uid(), orig: await canvasToBlob(canvas, "image/jpeg", 0.92), quad: quad || FULL_QUAD(), rot: 0, filter: settings.filter, w: canvas.width, h: canvas.height, busy: true };
+  pages.push(p);
+  await savePageDraft(p);
+  processPage(p, canvas);
+  return p;
+}
+async function processPage(p, srcCanvas) {
+  p.busy = true; refreshPageViews();
+  try {
+    await loadCV();
+    const img = srcCanvas || (await blobToImage(p.orig));
+    const out = renderPage(img, p.quad, p.rot, p.filter);
+    p.proc = await canvasToBlob(out, "image/jpeg", p.filter === "bw" ? 0.75 : 0.82);
+    out.width = out.height = 0;
+    if (p.thumb) URL.revokeObjectURL(p.thumb);
+    p.thumb = URL.createObjectURL(p.proc);
+    if (pages.includes(p)) await savePageDraft(p);
+  } catch (e) { console.error(e); toast("Couldn't process a page: " + e.message); }
+  p.busy = false; refreshPageViews();
+}
+function refreshPageViews() {
+  const last = pages[pages.length - 1];
+  $("#camCount").textContent = pages.length;
+  $("#camThumb").style.backgroundImage = last && last.thumb ? `url(${last.thumb})` : "none";
+  if (current === "review") renderReview();
+}
+
+/* ---------- camera ---------- */
+let stream = null, camLoop = null, autoCap = settings.autoCapture, track = null, torchOn = false;
+const det = { hist: [], smooth: null, armed: true, missing: 0, last: null };
+
+async function openCamera() {
+  show("camera");
+  $("#camLoading").style.display = "flex"; $("#camLoadingText").textContent = cv ? "Starting camera…" : "Loading scanner (first time only)…";
+  $("#camAuto").classList.toggle("on", autoCap);
+  refreshPageViews();
+  try {
+    await loadCV();
+    $("#camLoadingText").textContent = "Starting camera…";
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 4032 }, height: { ideal: 3024 } } });
+    const v = $("#camVideo"); v.srcObject = stream; await v.play();
+    track = stream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    $("#camTorch").style.display = caps.torch ? "" : "none";
+    try { if (caps.focusMode && caps.focusMode.includes("continuous")) await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (_) {}
+    $("#camLoading").style.display = "none";
+    Object.assign(det, { hist: [], smooth: null, armed: true, missing: 0 });
+    camLoop = setTimeout(detectTick, 300);
+  } catch (e) {
+    console.error(e);
+    $("#camLoadingText").innerHTML = `Couldn't open the camera.<br><span class="small">${esc(e.message || e)}</span><br><br>You can still use <b>🖼</b> to pick photos.`;
+    $(".spinner", $("#camLoading")).style.display = "none";
+  }
+}
+function closeCamera() {
+  clearTimeout(camLoop); camLoop = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null; track = null; torchOn = false; $("#camTorch").classList.remove("on");
+  $(".spinner", $("#camLoading")).style.display = "";
+}
+function videoRect() {
+  const v = $("#camVideo"), W = v.clientWidth, H = v.clientHeight, vw = v.videoWidth, vh = v.videoHeight;
+  const s = Math.min(W / vw, H / vh);
+  return { x: (W - vw * s) / 2, y: (H - vh * s) / 2, w: vw * s, h: vh * s, W, H };
+}
+const detCanvas = document.createElement("canvas");
+function detectTick() {
+  if (!stream) return;
+  const v = $("#camVideo");
+  if (v.videoWidth) {
+    const s = 480 / Math.max(v.videoWidth, v.videoHeight);
+    detCanvas.width = Math.round(v.videoWidth * s); detCanvas.height = Math.round(v.videoHeight * s);
+    detCanvas.getContext("2d").drawImage(v, 0, 0, detCanvas.width, detCanvas.height);
+    const q = detectQuad(detCanvas);
+    if (q) {
+      det.missing = 0;
+      det.smooth = det.smooth ? det.smooth.map((p, i) => ({ x: p.x * 0.4 + q[i].x * 0.6, y: p.y * 0.4 + q[i].y * 0.6 })) : q;
+      det.hist.push(q); if (det.hist.length > 7) det.hist.shift();
+    } else {
+      if (++det.missing > 2) { det.smooth = null; det.hist = []; det.armed = true; }
+    }
+    drawOverlay();
+    const stable = det.hist.length >= 7 && det.hist.every((h) => h.every((p, i) => Math.hypot(p.x - det.hist[6][i].x, p.y - det.hist[6][i].y) < 0.018));
+    if (det.armed && det.last && det.smooth && det.smooth.some((p, i) => Math.hypot(p.x - det.last[i].x, p.y - det.last[i].y) > 0.12)) det.armed = true;
+    $("#camHint").textContent = !det.smooth ? "Point at a document" : autoCap ? (det.armed ? (stable ? "Hold still…" : "Hold steady") : "Next page") : "Tap the button to scan";
+    if (autoCap && stable && det.armed) { capture(); }
+  }
+  camLoop = setTimeout(detectTick, 110);
+}
+function drawOverlay() {
+  const o = $("#camOverlay"), r = videoRect(), dpr = devicePixelRatio || 1;
+  if (o.width !== Math.round(r.W * dpr)) { o.width = Math.round(r.W * dpr); o.height = Math.round(r.H * dpr); }
+  const g = o.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.W, r.H);
+  if (!det.smooth) return;
+  g.beginPath();
+  det.smooth.forEach((p, i) => { const x = r.x + p.x * r.w, y = r.y + p.y * r.h; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+  g.closePath();
+  g.fillStyle = det.armed ? "rgba(91,155,240,.25)" : "rgba(29,138,78,.25)"; g.fill();
+  g.lineWidth = 3; g.strokeStyle = det.armed ? "#5b9bf0" : "#3ccf7e"; g.stroke();
+}
+let capturing = false;
+async function capture() {
+  if (capturing || !stream) return;
+  capturing = true;
+  try {
+    const v = $("#camVideo");
+    const f = $("#flash"); f.style.transition = "none"; f.style.opacity = ".8"; requestAnimationFrame(() => { f.style.transition = "opacity .3s"; f.style.opacity = "0"; });
+    const canvas = await normalizePhoto(v);
+    const quad = det.smooth ? det.smooth.map((p) => ({ ...p })) : FULL_QUAD();
+    det.last = quad; det.armed = false; det.hist = [];
+    if (navigator.vibrate) navigator.vibrate(30);
+    await addPageFromCanvas(canvas, quad);
+  } finally { capturing = false; }
+}
+
+async function importFiles(files) {
+  if (!files.length) return;
+  toast(`Adding ${files.length} photo${files.length > 1 ? "s" : ""}…`);
+  try { await loadCV(); } catch (e) { return toast("Couldn't load the scanner: " + e.message); }
+  for (const f of files) {
+    try {
+      const bmp = await createImageBitmap(f);
+      const canvas = await normalizePhoto(bmp); bmp.close && bmp.close();
+      const quad = detectQuad(smallCopy(canvas, 640)) || FULL_QUAD();
+      await addPageFromCanvas(canvas, quad);
+    } catch (e) { console.error(e); toast("Skipped a file that isn't a photo"); }
+  }
+}
+
+/* ---------- review ---------- */
+function renderReview() {
+  $("#revTitle").textContent = `${pages.length} page${pages.length === 1 ? "" : "s"}`;
+  $("#revSave").disabled = !pages.length || pages.some((p) => p.busy);
+  $("#pageGrid").innerHTML = pages.map((p, i) => `
+    <button class="page" data-i="${i}">${p.thumb ? `<img src="${p.thumb}" alt="">` : ""}
+      <span class="num">${i + 1}</span>${p.busy ? '<div class="busy"><div class="spinner dark"></div></div>' : ""}</button>`).join("")
+    || `<div class="empty" style="grid-column:1/-1">No pages yet. Tap <b>+ Add</b> to scan.</div>`;
+}
+$("#pageGrid").addEventListener("click", (e) => { const b = e.target.closest(".page"); if (b) openEdit(+b.dataset.i); });
+
+/* ---------- edit one page ---------- */
+let ed = null; // {i, p, img, mode, quad, drag, rect}
+async function openEdit(i) {
+  const p = pages[i]; if (!p) return;
+  show("edit");
+  ed = { i, p, img: null, mode: "crop", quad: p.quad.map((q) => ({ ...q })), changed: false, procImg: null };
+  $("#editTitle").textContent = `Page ${i + 1} of ${pages.length}`;
+  setEditMode("crop");
+  ed.img = await blobToImage(p.orig);
+  drawEdit();
+}
+function setEditMode(m) {
+  ed.mode = m;
+  $("#segCrop").classList.toggle("on", m === "crop"); $("#segLook").classList.toggle("on", m === "look");
+  $("#cropTools").style.display = m === "crop" ? "flex" : "none"; $("#lookTools").style.display = m === "look" ? "block" : "none";
+  $("#filterChips").innerHTML = FILTERS.map(([k, n]) => `<button class="chip ${ed.p.filter === k ? "on" : ""}" data-f="${k}">${n}</button>`).join("");
+  if (m === "look") refreshLook(); else drawEdit();
+}
+async function refreshLook() {
+  const p = ed.p;
+  if (ed.changed) { p.quad = ed.quad.map((q) => ({ ...q })); ed.changed = false; await processPage(p); }
+  else if (!p.proc || p.busy) { while (p.busy) await sleep(100); if (!p.proc) await processPage(p); }
+  ed.procImg = await blobToImage(p.proc);
+  drawEdit();
+}
+function fitRect(iw, ih, W, H, pad = 18) {
+  const s = Math.min((W - pad * 2) / iw, (H - pad * 2) / ih);
+  return { x: (W - iw * s) / 2, y: (H - ih * s) / 2, w: iw * s, h: ih * s };
+}
+function drawEdit(loupeAt) {
+  if (!ed) return;
+  const c = $("#editCanvas"), st = $("#editStage"), dpr = devicePixelRatio || 1, W = st.clientWidth, H = st.clientHeight;
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (ed.mode === "look") {
+    if (!ed.procImg) return;
+    const r = fitRect(ed.procImg.width, ed.procImg.height, W, H); g.drawImage(ed.procImg, r.x, r.y, r.w, r.h); return;
+  }
+  if (!ed.img) return;
+  const r = (ed.rect = fitRect(ed.img.width, ed.img.height, W, H, 26));
+  g.drawImage(ed.img, r.x, r.y, r.w, r.h);
+  const P = ed.quad.map((q) => ({ x: r.x + q.x * r.w, y: r.y + q.y * r.h }));
+  g.save(); g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.rect(0, 0, W, H);
+  g.moveTo(P[0].x, P[0].y); [3, 2, 1].forEach((k) => g.lineTo(P[k].x, P[k].y)); g.closePath(); g.fill("evenodd"); g.restore();
+  g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.closePath();
+  g.lineWidth = 2.5; g.strokeStyle = "#5b9bf0"; g.stroke();
+  P.forEach((p, i) => { g.beginPath(); g.arc(p.x, p.y, ed.drag === i ? 16 : 12, 0, 7); g.fillStyle = "rgba(91,155,240,.35)"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke(); });
+  if (loupeAt != null) {
+    // magnifier so the corner can be placed exactly under the finger
+    const p = P[loupeAt], R = 58, Z = 2.5, lx = p.x < W / 2 ? W - R - 12 : R + 12, ly = R + 12;
+    g.save(); g.beginPath(); g.arc(lx, ly, R, 0, 7); g.clip();
+    g.fillStyle = "#111"; g.fillRect(lx - R, ly - R, R * 2, R * 2);
+    const sx = (p.x - r.x) / r.w * ed.img.width, sy = (p.y - r.y) / r.h * ed.img.height, span = (R * 2) / Z / r.w * ed.img.width;
+    g.drawImage(ed.img, sx - span / 2, sy - span / 2, span, span, lx - R, ly - R, R * 2, R * 2);
+    g.strokeStyle = "#5b9bf0"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(lx - 12, ly); g.lineTo(lx + 12, ly); g.moveTo(lx, ly - 12); g.lineTo(lx, ly + 12); g.stroke();
+    g.restore(); g.beginPath(); g.arc(lx, ly, R, 0, 7); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
+  }
+}
+(function editPointer() {
+  const c = $("#editCanvas");
+  const pos = (e) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  c.addEventListener("pointerdown", (e) => {
+    if (!ed || ed.mode !== "crop" || !ed.rect) return;
+    const m = pos(e), r = ed.rect; let best = -1, bd = 48;
+    ed.quad.forEach((q, i) => { const d = Math.hypot(r.x + q.x * r.w - m.x, r.y + q.y * r.h - m.y); if (d < bd) { bd = d; best = i; } });
+    if (best < 0) return;
+    ed.drag = best; ed.off = { x: r.x + ed.quad[best].x * r.w - m.x, y: r.y + ed.quad[best].y * r.h - m.y };
+    c.setPointerCapture(e.pointerId); drawEdit(best);
+  });
+  c.addEventListener("pointermove", (e) => {
+    if (!ed || ed.drag == null) return;
+    const m = pos(e), r = ed.rect;
+    ed.quad[ed.drag] = { x: clamp((m.x + ed.off.x - r.x) / r.w, 0, 1), y: clamp((m.y + ed.off.y - r.y) / r.h, 0, 1) };
+    ed.changed = true; drawEdit(ed.drag);
+  });
+  const up = () => { if (ed && ed.drag != null) { ed.drag = null; drawEdit(); } };
+  c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+})();
+async function finishEdit() {
+  if (!ed) return;
+  if (ed.changed) { ed.p.quad = ed.quad.map((q) => ({ ...q })); processPage(ed.p); }
+  ed = null; show("review"); renderReview();
+}
+
+/* ---------- OCR ---------- */
+let ocrWorker = null, ocrProgress = null;
+async function getOCR() {
+  if (ocrWorker) return ocrWorker;
+  await loadScript("vendor/tesseract/tesseract.min.js");
+  const base = new URL("vendor/tesseract/", location.href).href;
+  ocrWorker = await Tesseract.createWorker("eng", 1, {
+    workerPath: base + "worker.min.js", corePath: base + "core", langPath: base + "lang", workerBlobURL: false,
+    logger: (m) => ocrProgress && ocrProgress(m),
+  });
+  return ocrWorker;
+}
+async function ocrPage(blob) {
+  const w = await getOCR();
+  const { data } = await w.recognize(blob, {}, { text: true, blocks: true });
+  const lines = [];
+  for (const b of data.blocks || []) for (const par of b.paragraphs || []) for (const ln of par.lines || []) {
+    const words = (ln.words || []).filter((x) => x.text && x.text.trim() && x.confidence > 25);
+    if (words.length) lines.push({ text: words.map((x) => x.text).join(" "), bbox: ln.bbox, words: words.map((x) => ({ text: x.text, bbox: x.bbox })) });
+  }
+  return { text: (data.text || "").trim(), lines };
+}
+
+/* ---------- filenames ---------- */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function findDate(text) {
+  const pad = (n) => String(n).padStart(2, "0");
+  const ok = (y, m, d) => y > 1950 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : null;
+  let m;
+  const t = text.slice(0, 4000);
+  if ((m = t.match(/\b(20\d\d|19\d\d)[-/.](\d{1,2})[-/.](\d{1,2})\b/))) { const r = ok(+m[1], +m[2], +m[3]); if (r) return r; }
+  if ((m = t.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/))) { let y = +m[3]; if (y < 100) y += 2000; const r = ok(y, +m[1], +m[2]); if (r) return r; }
+  if ((m = t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/i))) { const r = ok(+m[3], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, +m[2]); if (r) return r; }
+  if ((m = t.match(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+(\d{4})\b/i))) { const r = ok(+m[3], MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1, +m[1]); if (r) return r; }
+  return null;
+}
+function cleanName(s) {
+  return String(s || "").replace(/[\/\\:*?"<>|\x00-\x1f]/g, "-").replace(/\s+/g, " ")
+    .replace(/(\s-\s)+/g, " - ").replace(/^[\s\-_.]+|[\s\-_.]+$/g, "").slice(0, 110).trim();
+}
+function fillPattern(f) {
+  const s = (settings.pattern || DEFAULTS.pattern)
+    .replace(/\{date\}/g, f.date || "").replace(/\{scandate\}/g, isoToday())
+    .replace(/\{from\}/g, f.from || "").replace(/\{title\}/g, f.title || "");
+  return cleanName(s) || cleanName(`${isoToday()} Scan`);
+}
+function guessFields(text) {
+  const lines = text.split("\n").map((s) => s.trim()).filter((s) => /[A-Za-z]{3,}/.test(s) && s.length >= 4 && s.length <= 60);
+  const title = lines.length ? lines[0].replace(/[^\w&'., -]/g, "").split(/\s+/).slice(0, 6).join(" ") : "Scan";
+  return { date: findDate(text) || isoToday(), from: "", title, folder: "" };
+}
+async function askClaude(text, folders, imageBlob) {
+  const folderList = folders && folders.length ? `\nFolders it could be filed in:\n${folders.map((f) => "- " + f).join("\n")}\n` : "";
+  const ask = `You name scanned documents for a home filing system.${folderList}
+Reply with only a JSON object, no other text:
+{"date": "YYYY-MM-DD, the document's own date (statement, invoice, letter or service date), or empty",
+ "from": "who issued it, short, e.g. PG&E, Kaiser, IRS, Chase; empty if unclear",
+ "title": "2 to 5 words saying what it is, Title Case, e.g. Electric Bill, Lab Results, Property Tax Statement",
+ "folder": "${folders && folders.length ? "the single best folder from the list exactly as written, or empty if none fits" : "empty"}"}`;
+  const content = [];
+  if (imageBlob) {
+    const b64 = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result.split(",")[1]); fr.readAsDataURL(imageBlob); });
+    content.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } });
+    content.push({ type: "text", text: ask + "\n\nThe document is in the image." });
+  } else {
+    content.push({ type: "text", text: `${ask}\n\nText read from the document:\n<document>\n${text.slice(0, 8000)}\n</document>` });
+  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+    body: JSON.stringify({ model: settings.model || DEFAULTS.model, max_tokens: 300, messages: [{ role: "user", content }] }),
+  });
+  if (!res.ok) { let msg = res.status; try { msg = (await res.json()).error.message; } catch (_) {} throw new Error(msg); }
+  const out = await res.json();
+  const txt = (out.content || []).map((c) => c.text || "").join("");
+  const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
+  const date = /^\d{4}-\d\d-\d\d$/.test(j.date || "") ? j.date : "";
+  const folder = folders && folders.includes(j.folder) ? j.folder : "";
+  return { date, from: cleanName(j.from || ""), title: cleanName(j.title || ""), folder };
+}
+async function imageForClaude(blob) {
+  const bmp = await createImageBitmap(blob); const c = smallCopy(bmp, 1500); bmp.close && bmp.close();
+  return canvasToBlob(c, "image/jpeg", 0.8);
+}
+
+/* ---------- PDF ---------- */
+async function buildPdf(pageData, title) {
+  const { PDFDocument, StandardFonts, PDFName, beginText, endText, setFontAndSize, setTextRenderingMode, TextRenderingMode, setTextMatrix, setCharacterSqueeze, showText } = PDFLib;
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(title); pdf.setCreator("Doc Scanner"); pdf.setProducer("Doc Scanner"); pdf.setCreationDate(new Date());
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const okChar = new Map();
+  const encodable = (s) => [...s].map((ch) => {
+    if (!okChar.has(ch)) { try { font.encodeText(ch); okChar.set(ch, true); } catch (_) { okChar.set(ch, false); } }
+    return okChar.get(ch) ? ch : "?";
+  }).join("");
+  for (const pd of pageData) {
+    const jpg = await pdf.embedJpg(new Uint8Array(await pd.blob.arrayBuffer()));
+    const iw = jpg.width, ih = jpg.height;
+    // Portrait pages are letter width (8.5in); landscape pages are letter height. The other side follows the photo.
+    const scale = 612 / Math.min(iw, ih);
+    const W = iw * scale, H = ih * scale;
+    const page = pdf.addPage([W, H]);
+    page.drawImage(jpg, { x: 0, y: 0, width: W, height: H });
+    if (pd.ocr && pd.ocr.lines.length) {
+      const fname = page.node.newFontDictionary(font.name, font.ref);
+      const ops = [beginText(), setTextRenderingMode(TextRenderingMode.Invisible)];
+      for (const ln of pd.ocr.lines) {
+        const t = encodable(ln.text); if (!t.trim()) continue;
+        const b = ln.bbox, bh = (b.y1 - b.y0) * scale, bw = (b.x1 - b.x0) * scale;
+        const size = Math.max(2, bh * 0.85);
+        const natural = font.widthOfTextAtSize(t, size); if (!natural) continue;
+        ops.push(setFontAndSize(fname, size), setCharacterSqueeze(clamp((bw / natural) * 100, 5, 1000)),
+          setTextMatrix(1, 0, 0, 1, b.x0 * scale, H - b.y1 * scale + bh * 0.18), showText(font.encodeText(t)));
+      }
+      ops.push(endText());
+      page.pushOperators(...ops);
+    }
+  }
+  return new Blob([await pdf.save()], { type: "application/pdf" });
+}
+
+/* ---------- save server ---------- */
+const srv = (path) => settings.serverUrl.replace(/\/+$/, "") + path;
+let folderCache = JSON.parse(localStorage.getItem("ds.folders") || "[]");
+async function fetchFolders() {
+  const r = await fetch(srv("/folders"), { headers: { Authorization: "Bearer " + settings.serverToken } });
+  if (!r.ok) throw new Error(r.status === 401 ? "wrong password" : "server error " + r.status);
+  folderCache = (await r.json()).folders || [];
+  localStorage.setItem("ds.folders", JSON.stringify(folderCache));
+  return folderCache;
+}
+async function sendToServer(pdf, name, folder) {
+  const r = await fetch(srv("/save"), {
+    method: "POST", body: pdf,
+    headers: { Authorization: "Bearer " + settings.serverToken, "Content-Type": "application/pdf", "X-Folder": encodeURIComponent(folder || ""), "X-Filename": encodeURIComponent(name) },
+  });
+  if (!r.ok) { let m = "server error " + r.status; try { m = (await r.json()).error; } catch (_) {} const e = new Error(m); e.http = true; throw e; }
+  return (await r.json()).saved;
+}
+/** Save a library doc to the Mini; if it can't be reached, queue it for later. */
+async function saveDocToServer(doc, folder) {
+  try {
+    const saved = await sendToServer(doc.pdf, doc.name, folder);
+    doc.saved = { folder, path: saved, at: Date.now() }; delete doc.queued;
+    await dbPut("docs", doc); await dbDel("outbox", doc.id); updateOutboxBadge();
+    return { ok: true, saved };
+  } catch (e) {
+    if (e.http) return { ok: false, error: e.message };
+    doc.queued = { folder, at: Date.now() };
+    await dbPut("docs", doc); await dbPut("outbox", { id: doc.id, folder }); updateOutboxBadge();
+    return { ok: false, queued: true, error: e.message };
+  }
+}
+let flushing = false;
+async function flushOutbox() {
+  if (flushing || !serverOn()) return; flushing = true;
+  try {
+    const items = await dbAll("outbox"); let n = 0;
+    for (const it of items) {
+      const doc = await dbGet("docs", it.id);
+      if (!doc) { await dbDel("outbox", it.id); continue; }
+      const r = await saveDocToServer(doc, it.folder);
+      if (r.ok) n++; else if (r.queued) break;
+    }
+    if (n) { toast(`Saved ${n} waiting scan${n > 1 ? "s" : ""} to iCloud`); if (current === "home") renderHome(); }
+  } finally { flushing = false; updateOutboxBadge(); }
+}
+async function updateOutboxBadge() {
+  const n = (await dbAll("outbox")).length, b = $("#outboxBadge");
+  b.style.display = n ? "" : "none"; b.textContent = `${n} waiting to save`;
+}
+
+/* ---------- sharing ---------- */
+async function shareDoc(doc) {
+  const file = new File([doc.pdf], doc.name + ".pdf", { type: "application/pdf" });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return true; }
+    catch (e) { if (e.name !== "AbortError") toast("Couldn't share: " + e.message); return false; }
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000); return true;
+}
+
+/* ---------- make the PDF ---------- */
+async function makePdf() {
+  if (!pages.length) return;
+  show("finish");
+  $("#finTitle").textContent = "Making PDF"; $("#finDone").style.display = "none";
+  $("#finWorking").style.display = ""; $("#finResult").style.display = "none";
+  const step = (t, f) => { $("#finStep").textContent = t; if (f != null) $("#finBar").style.width = Math.round(f * 100) + "%"; };
+  try {
+    while (pages.some((p) => p.busy)) { step("Finishing pages…", 0.02); await sleep(150); }
+    for (const p of pages) if (!p.proc) await processPage(p);
+    const n = pages.length, data = [];
+    step("Loading text reader…", 0.04);
+    for (let i = 0; i < n; i++) {
+      ocrProgress = (m) => { if (m.status === "recognizing text") step(`Reading text, page ${i + 1} of ${n}…`, 0.05 + 0.75 * ((i + m.progress) / n)); };
+      let ocr = { text: "", lines: [] };
+      try { ocr = await ocrPage(pages[i].proc); } catch (e) { console.error(e); toast("Text reading failed on page " + (i + 1)); }
+      data.push({ blob: pages[i].proc, ocr });
+    }
+    ocrProgress = null;
+    const text = data.map((d) => d.ocr.text).join("\n\n");
+
+    step("Choosing a name…", 0.84);
+    let folders = serverOn() ? folderCache : [];
+    if (serverOn()) { try { folders = await Promise.race([fetchFolders(), sleep(4000).then(() => folderCache)]); } catch (_) {} }
+    let fields = guessFields(text), namedBy = "text";
+    if (settings.smartNames && settings.apiKey && navigator.onLine) {
+      try {
+        const useImage = text.replace(/\s/g, "").length < 40;
+        const f = await askClaude(text, settings.smartFolder ? folders : [], useImage ? await imageForClaude(data[0].blob) : null);
+        fields = { date: f.date || fields.date, from: f.from, title: f.title || fields.title, folder: f.folder };
+        namedBy = "claude";
+      } catch (e) { console.warn(e); toast("Smart naming unavailable (" + e.message + "). Used the page text instead.", 4000); }
+    }
+    const name = fillPattern(fields);
+
+    step("Building PDF…", 0.92);
+    const pdf = await buildPdf(data, name);
+    const previews = [];
+    for (const p of pages) { const b = await createImageBitmap(p.proc); const c = smallCopy(b, 700); b.close && b.close(); previews.push(await canvasToBlob(c, "image/jpeg", 0.7)); }
+    const doc = { id: uid(), name, createdAt: Date.now(), pages: n, pdf, previews, text, fields, namedBy };
+    await dbPut("docs", doc);
+    await clearDraft();
+    step("Done", 1);
+    await showResult(doc, fields.folder || settings.defaultFolder || "");
+    pruneLibrary();
+  } catch (e) {
+    console.error(e);
+    step("Something went wrong: " + e.message + ". Your pages are kept; go back and try again.", 0);
+    $("#finDone").style.display = ""; $("#finDone").textContent = "Back";
+    $("#finDone").onclick = () => { show("review"); renderReview(); };
+  }
+}
+
+function folderSelect(id, selected) {
+  const opts = Array.from(new Set([...(folderCache || []), selected].filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  return `<select id="${id}"><option value="">Scans (top folder)</option>${opts.map((f) => `<option ${f === selected ? "selected" : ""}>${esc(f)}</option>`).join("")}<option value="__new">New folder…</option></select>`;
+}
+function wireFolderSelect(sel) {
+  sel.addEventListener("change", () => {
+    if (sel.value !== "__new") return;
+    const n = cleanName((prompt("New folder name (use / for a folder inside another, e.g. Bills/2026)") || "").replace(/-/g, "/"));
+    if (!n) { sel.value = ""; return; }
+    const o = document.createElement("option"); o.textContent = n; sel.insertBefore(o, sel.lastElementChild); sel.value = n;
+  });
+}
+function statusEl(el, kind, msg) { el.className = "status " + kind; el.textContent = msg; }
+
+async function showResult(doc, folder) {
+  $("#finTitle").textContent = "Scan ready"; $("#finWorking").style.display = "none";
+  $("#finDone").style.display = ""; $("#finDone").textContent = "Done";
+  $("#finDone").onclick = () => { show("home"); renderHome(); };
+  const R = $("#finResult"); R.style.display = "";
+  const urls = doc.previews.map((b) => URL.createObjectURL(b));
+  R.innerHTML = `
+    <div class="card"><div class="preview-strip">${urls.map((u) => `<img src="${u}" alt="">`).join("")}</div>
+      <label class="field">File name</label>
+      <div class="row"><input type="text" id="finName" value="${esc(doc.name)}"><span class="muted">.pdf</span></div>
+      <p class="help">${doc.namedBy === "claude" ? "Named by Claude from the document." : settings.apiKey ? "Named from the page text." : "Named from the page text. Add a Claude key in Settings for smarter names."} ${doc.text ? "" : "No text was found on these pages."}</p>
+    </div>
+    ${serverOn() ? `<div class="card"><b>Save to iCloud folder</b>
+      <label class="field">Folder${doc.fields.folder ? " (suggested)" : ""}</label>${folderSelect("finFolder", folder)}
+      <button class="btn primary" id="finSave" style="width:100%;margin-top:12px">Save to iCloud</button>
+      <div id="finStatus" class="status"></div></div>` : ""}
+    <div class="card"><b>Share or Save to Files</b>
+      <p class="help">Opens the share sheet. Choose <b>Save to Files</b> to pick any iCloud Drive folder, or send it by Mail or Messages.</p>
+      <button class="btn ${serverOn() ? "" : "primary"}" id="finShare" style="width:100%;margin-top:10px">Share…</button></div>`;
+  const nameIn = $("#finName");
+  nameIn.addEventListener("change", async () => { doc.name = cleanName(nameIn.value) || doc.name; nameIn.value = doc.name; await dbPut("docs", doc); });
+  $("#finShare").onclick = () => { doc.name = cleanName(nameIn.value) || doc.name; shareDoc(doc); dbPut("docs", doc); };
+  if (serverOn()) {
+    const sel = $("#finFolder"); wireFolderSelect(sel);
+    const doSave = async () => {
+      doc.name = cleanName(nameIn.value) || doc.name;
+      const b = $("#finSave"); b.disabled = true; statusEl($("#finStatus"), "warn", "Saving…");
+      const r = await saveDocToServer(doc, sel.value === "__new" ? "" : sel.value);
+      b.disabled = false;
+      if (r.ok) { statusEl($("#finStatus"), "ok", "✓ Saved to iCloud Drive › Scans › " + r.saved); b.textContent = "Save again"; }
+      else if (r.queued) statusEl($("#finStatus"), "warn", "Your Mac Mini isn't reachable (is Tailscale on?). It will save automatically next time it is.");
+      else statusEl($("#finStatus"), "bad", "Couldn't save: " + r.error);
+    };
+    $("#finSave").onclick = doSave;
+    if (settings.autoSave) doSave();
+  }
+}
+
+/* ---------- library ---------- */
+async function renderHome() {
+  const draft = await dbAll("draft");
+  $("#draftBanner").style.display = draft.length && !pages.length ? "" : (pages.length ? "" : "none");
+  $("#draftInfo").textContent = `${Math.max(draft.length, pages.length)} page${Math.max(draft.length, pages.length) === 1 ? "" : "s"} not made into a PDF yet`;
+  if (!draft.length && !pages.length) $("#draftBanner").style.display = "none";
+  const q = $("#search").value.trim().toLowerCase();
+  const docs = (await dbAll("docs")).sort((a, b) => b.createdAt - a.createdAt)
+    .filter((d) => !q || d.name.toLowerCase().includes(q) || (d.text || "").toLowerCase().includes(q));
+  homeUrls.forEach((u) => URL.revokeObjectURL(u)); homeUrls = [];
+  $("#docList").innerHTML = docs.map((d) => {
+    const u = d.previews && d.previews[0] ? URL.createObjectURL(d.previews[0]) : ""; if (u) homeUrls.push(u);
+    const badge = d.saved ? `<span class="badge ok">✓ ${esc(d.saved.folder || "Scans")}</span>` : d.queued ? `<span class="badge warn">Waiting to save</span>` : "";
+    return `<button class="doc" data-id="${d.id}"><img src="${u}" alt=""><div class="grow"><div class="name">${esc(d.name)}</div>
+      <div class="muted small">${fmtDate(d.createdAt)} · ${d.pages} page${d.pages === 1 ? "" : "s"}</div>${badge}</div></button>`;
+  }).join("") || `<div class="empty">${q ? "Nothing matches." : "No scans yet.<br>Tap <b>📷 Scan</b> to start."}</div>`;
+}
+let homeUrls = [];
+$("#docList").addEventListener("click", (e) => { const b = e.target.closest(".doc"); if (b) openDoc(b.dataset.id); });
+$("#search").addEventListener("input", () => renderHome());
+
+let docUrls = [];
+async function openDoc(id) {
+  const doc = await dbGet("docs", id); if (!doc) return;
+  show("doc"); $("#v-doc h1").textContent = doc.name;
+  docUrls.forEach((u) => URL.revokeObjectURL(u)); docUrls = (doc.previews || []).map((b) => URL.createObjectURL(b));
+  const where = doc.saved ? `Saved to iCloud Drive › Scans › ${esc(doc.saved.path || doc.saved.folder)} on ${fmtDate(doc.saved.at)}.` : doc.queued ? "Waiting for your Mac Mini to save it." : "";
+  $("#docBody").innerHTML = `
+    <div class="card"><div class="preview-strip">${docUrls.map((u) => `<img src="${u}" alt="">`).join("")}</div>
+      <label class="field">File name</label><input type="text" id="docName" value="${esc(doc.name)}">
+      <p class="help">${fmtDate(doc.createdAt)} · ${doc.pages} page${doc.pages === 1 ? "" : "s"}. ${where}${doc.saved ? " Renaming here doesn't rename the copy already saved." : ""}</p></div>
+    <div class="card"><button class="btn primary" id="docShare" style="width:100%">Share or Save to Files…</button>
+    ${serverOn() ? `<label class="field">iCloud folder</label>${folderSelect("docFolder", (doc.saved && doc.saved.folder) || doc.fields?.folder || settings.defaultFolder)}
+      <button class="btn" id="docSave" style="width:100%;margin-top:10px">${doc.saved ? "Save another copy to iCloud" : "Save to iCloud"}</button><div id="docStatus" class="status"></div>` : ""}</div>
+    <div class="card"><details><summary>Text found in the document</summary><textarea readonly>${esc(doc.text || "(none)")}</textarea>
+      <button class="btn small" id="docCopy" style="margin-top:8px">Copy text</button></details></div>
+    <button class="btn danger" id="docDelete" style="width:100%">Delete from this phone</button>
+    <p class="help" style="text-align:center">Deleting here doesn't touch copies already saved to iCloud.</p>`;
+  const nameIn = $("#docName");
+  nameIn.addEventListener("change", async () => { doc.name = cleanName(nameIn.value) || doc.name; nameIn.value = doc.name; $("#v-doc h1").textContent = doc.name; await dbPut("docs", doc); });
+  $("#docShare").onclick = () => shareDoc(doc);
+  $("#docCopy").onclick = async () => { try { await navigator.clipboard.writeText(doc.text || ""); toast("Copied"); } catch (_) { toast("Couldn't copy"); } };
+  $("#docDelete").onclick = async () => { if (!confirm("Delete this scan from the app?")) return; await dbDel("docs", doc.id); await dbDel("outbox", doc.id); updateOutboxBadge(); show("home"); renderHome(); };
+  if (serverOn()) {
+    const sel = $("#docFolder"); wireFolderSelect(sel);
+    $("#docSave").onclick = async () => {
+      statusEl($("#docStatus"), "warn", "Saving…");
+      const r = await saveDocToServer(doc, sel.value === "__new" ? "" : sel.value);
+      if (r.ok) statusEl($("#docStatus"), "ok", "✓ Saved to " + r.saved);
+      else if (r.queued) statusEl($("#docStatus"), "warn", "Mac Mini not reachable. It will save automatically later.");
+      else statusEl($("#docStatus"), "bad", "Couldn't save: " + r.error);
+    };
+  }
+}
+async function pruneLibrary() {
+  if (!settings.keepDays) return;
+  const cutoff = Date.now() - settings.keepDays * 864e5;
+  for (const d of await dbAll("docs")) if (d.createdAt < cutoff && d.saved) await dbDel("docs", d.id);
+}
+
+/* ---------- settings ---------- */
+function renderSettings() {
+  const S = settings;
+  $("#setBody").innerHTML = `
+    <div class="card"><b>Smart file names (Claude)</b>
+      <p class="help">Claude reads the text of each scan and names it, for example "2026-11-14 PG&amp;E - Electric Bill". Costs about a cent per document. Without a key, names come from the first line of text.</p>
+      <label class="field">Anthropic API key</label><input type="password" id="sKey" value="${esc(S.apiKey)}" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p class="help">Create one at console.anthropic.com. It's stored only on this device.</p>
+      <div class="toggle"><span>Use Claude for names</span><input type="checkbox" id="sSmart" ${S.smartNames ? "checked" : ""}></div>
+      <label class="field">Name pattern</label><input type="text" id="sPattern" value="${esc(S.pattern)}">
+      <p class="help">Use {date} (document date), {from} (who sent it), {title} (what it is) and {scandate} (today).</p>
+      <details style="margin-top:8px"><summary>Model</summary><input type="text" id="sModel" value="${esc(S.model)}" autocapitalize="off" spellcheck="false"></details>
+    </div>
+    <div class="card"><b>Save to iCloud with your Mac Mini</b>
+      <p class="help">Your Mac Mini receives each PDF over Tailscale and drops it into a folder in iCloud Drive. See the setup steps in the project's README.</p>
+      <label class="field">Server address</label><input type="url" id="sUrl" value="${esc(S.serverUrl)}" placeholder="https://mini.your-tailnet.ts.net/scan" autocapitalize="off" spellcheck="false">
+      <label class="field">Password</label><input type="password" id="sToken" value="${esc(S.serverToken)}" autocomplete="off">
+      <div class="row" style="margin-top:10px"><button class="btn small" id="sTest">Connect and load folders</button></div>
+      <div id="sStatus" class="status"></div>
+      <label class="field">Default folder</label>${folderSelect("sFolder", S.defaultFolder)}
+      <div class="toggle"><span>Save automatically after each scan</span><input type="checkbox" id="sAuto" ${S.autoSave ? "checked" : ""}></div>
+      <div class="toggle"><span>Let Claude pick the folder</span><input type="checkbox" id="sSmartFolder" ${S.smartFolder ? "checked" : ""}></div>
+      <p class="help">When Claude can't tell, the default folder is used. If the Mini can't be reached, scans wait and save the next time it can.</p>
+    </div>
+    <div class="card"><b>Scanning</b>
+      <label class="field">Default look</label><select id="sFilter">${FILTERS.map(([k, n]) => `<option value="${k}" ${S.filter === k ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <div class="toggle"><span>Auto-capture when the page is steady</span><input type="checkbox" id="sAutoCap" ${S.autoCapture ? "checked" : ""}></div>
+      <label class="field">Keep scans in the app</label>
+      <select id="sKeep">${[[0, "Forever"], [30, "30 days after saving to iCloud"], [7, "7 days after saving to iCloud"]].map(([v, n]) => `<option value="${v}" ${+S.keepDays === v ? "selected" : ""}>${n}</option>`).join("")}</select>
+    </div>
+    <p class="help" style="text-align:center">Doc Scanner · settings are kept on this device</p>`;
+  const bind = (id, key, ev = "change", get = (el) => el.value) => $(id).addEventListener(ev, (e) => { settings[key] = get(e.target); saveSettings(); });
+  bind("#sKey", "apiKey", "change", (el) => el.value.trim());
+  bind("#sSmart", "smartNames", "change", (el) => el.checked);
+  bind("#sPattern", "pattern", "change", (el) => el.value.trim() || DEFAULTS.pattern);
+  bind("#sModel", "model", "change", (el) => el.value.trim() || DEFAULTS.model);
+  bind("#sUrl", "serverUrl", "change", (el) => el.value.trim().replace(/\/+$/, ""));
+  bind("#sToken", "serverToken", "change", (el) => el.value.trim());
+  bind("#sAuto", "autoSave", "change", (el) => el.checked);
+  bind("#sSmartFolder", "smartFolder", "change", (el) => el.checked);
+  bind("#sFilter", "filter");
+  bind("#sAutoCap", "autoCapture", "change", (el) => { autoCap = el.checked; return el.checked; });
+  bind("#sKeep", "keepDays", "change", (el) => +el.value);
+  const fs = $("#sFolder"); wireFolderSelect(fs);
+  fs.addEventListener("change", () => { if (fs.value !== "__new") { settings.defaultFolder = fs.value; saveSettings(); } });
+  $("#sTest").onclick = async () => {
+    settings.serverUrl = $("#sUrl").value.trim().replace(/\/+$/, ""); settings.serverToken = $("#sToken").value.trim(); saveSettings();
+    statusEl($("#sStatus"), "warn", "Connecting…");
+    try { const f = await fetchFolders(); statusEl($("#sStatus"), "ok", `✓ Connected. ${f.length} folder${f.length === 1 ? "" : "s"} found.`); const keep = settings.defaultFolder; renderSettings(); $("#sFolder").value = keep; statusEl($("#sStatus"), "ok", `✓ Connected. ${f.length} folder${f.length === 1 ? "" : "s"} found.`); flushOutbox(); }
+    catch (e) { statusEl($("#sStatus"), "bad", "Couldn't connect: " + (e.message === "Failed to fetch" || e.message === "Load failed" ? "check the address and that Tailscale is on" : e.message)); }
+  };
+}
+
+/* ---------- wiring ---------- */
+$("#btnScan").onclick = async () => { await loadDraft(); openCamera(); };
+$("#btnImport").onclick = () => $("#fileInput").click();
+$("#camImport").onclick = () => $("#fileInput").click();
+$("#revImport").onclick = () => $("#fileInput").click();
+$("#fileInput").addEventListener("change", async (e) => {
+  const files = [...e.target.files]; e.target.value = "";
+  if (current === "home") await loadDraft();
+  if (current === "camera") closeCamera();
+  show("review"); renderReview();
+  await importFiles(files); renderReview();
+});
+$("#btnResume").onclick = async () => { await loadDraft(); show("review"); renderReview(); };
+$("#btnSettings").onclick = () => { renderSettings(); show("settings"); };
+$("#setBack").onclick = () => { show("home"); renderHome(); };
+$("#camClose").onclick = () => { closeCamera(); if (pages.length) { show("review"); renderReview(); } else { show("home"); renderHome(); } };
+$("#camDone").onclick = () => { closeCamera(); show("review"); renderReview(); };
+$("#camThumb").onclick = () => { closeCamera(); show("review"); renderReview(); };
+$("#shutter").onclick = () => capture();
+$("#camAuto").onclick = () => { autoCap = !autoCap; $("#camAuto").classList.toggle("on", autoCap); det.hist = []; };
+$("#camTorch").onclick = async () => { if (!track) return; torchOn = !torchOn; try { await track.applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (_) { torchOn = false; } $("#camTorch").classList.toggle("on", torchOn); };
+$("#revAdd").onclick = () => openCamera();
+$("#revSave").onclick = () => makePdf();
+$("#revDiscard").onclick = async () => { if (pages.length && !confirm(`Discard ${pages.length} page${pages.length === 1 ? "" : "s"}?`)) return; await clearDraft(); show("home"); renderHome(); };
+$("#editBack").onclick = finishEdit;
+$("#editDone").onclick = finishEdit;
+$("#segCrop").onclick = () => setEditMode("crop");
+$("#segLook").onclick = () => setEditMode("look");
+$("#editAuto").onclick = async () => {
+  if (!ed || !ed.img) return; await loadCV();
+  const c = document.createElement("canvas"); const s = 640 / Math.max(ed.img.width, ed.img.height);
+  c.width = Math.round(ed.img.width * s); c.height = Math.round(ed.img.height * s); c.getContext("2d").drawImage(ed.img, 0, 0, c.width, c.height);
+  const q = detectQuad(c); if (!q) return toast("Couldn't find the page edges. Drag the corners instead.");
+  ed.quad = q; ed.changed = true; drawEdit();
+};
+$("#editFull").onclick = () => { if (!ed) return; ed.quad = FULL_QUAD(); ed.changed = true; drawEdit(); };
+$("#filterChips").addEventListener("click", async (e) => {
+  const b = e.target.closest(".chip"); if (!b || !ed) return;
+  ed.p.filter = b.dataset.f; document.querySelectorAll("#filterChips .chip").forEach((c) => c.classList.toggle("on", c === b));
+  await processPage(ed.p); refreshLook();
+});
+const rotate = async (d) => { if (!ed) return; ed.p.rot = (ed.p.rot + d + 360) % 360; await processPage(ed.p); refreshLook(); };
+$("#rotL").onclick = () => rotate(-90);
+$("#rotR").onclick = () => rotate(90);
+$("#editDelete").onclick = async () => {
+  if (!ed || !confirm("Delete this page?")) return;
+  const p = ed.p; pages.splice(pages.indexOf(p), 1); if (p.thumb) URL.revokeObjectURL(p.thumb);
+  await dbDel("draft", p.id); await saveOrder(); ed = null; show("review"); renderReview();
+};
+const move = async (d) => {
+  if (!ed) return; const i = pages.indexOf(ed.p), j = i + d; if (j < 0 || j >= pages.length) return;
+  [pages[i], pages[j]] = [pages[j], pages[i]]; await saveOrder(); ed.i = j; $("#editTitle").textContent = `Page ${j + 1} of ${pages.length}`; toast(`Now page ${j + 1}`, 1200);
+};
+$("#movePrev").onclick = () => move(-1);
+$("#moveNext").onclick = () => move(1);
+$("#docBack").onclick = () => { show("home"); renderHome(); };
+window.addEventListener("resize", () => { if (current === "edit") drawEdit(); });
+window.addEventListener("online", flushOutbox);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") flushOutbox();
+  else if (current === "camera") { closeCamera(); show("review"); renderReview(); }
+});
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+renderHome(); updateOutboxBadge(); flushOutbox();
+</script>
+</body>
+</html>
